@@ -1,0 +1,83 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - unpacked-packages
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source branch
+        uses: actions/checkout@v4
+        with:
+          ref: unpacked-packages
+          path: source
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK Platform 35
+        run: sdkmanager "platforms;android-35"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        working-directory: source/QuantumBrowser-Android14-Source/QuantumBrowser
+        run: gradle --no-daemon assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuantumBrowser-debug-apk
+          path: source/QuantumBrowser-Android14-Source/QuantumBrowser/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Check out download branch
+        uses: actions/checkout@v4
+        with:
+          ref: builds
+          path: publish
+          token: ${{ github.token }}
+
+      - name: Publish latest APK to builds branch
+        working-directory: publish
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          git rm -rf .
+          mkdir -p downloads
+          cp ../source/QuantumBrowser-Android14-Source/QuantumBrowser/app/build/outputs/apk/debug/app-debug.apk downloads/QuantumBrowser-debug.apk
+          cat > README.md <<EOF
+          # Build downloads
+
+          Latest debug APK: [downloads/QuantumBrowser-debug.apk](downloads/QuantumBrowser-debug.apk)
+
+          Built from source commit: ${SOURCE_SHA}
+          [GitHub Actions run](${RUN_URL})
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md downloads/QuantumBrowser-debug.apk
+          if git diff --cached --quiet; then
+            echo "The published APK is already up to date."
+            exit 0
+          fi
+          git commit -m "Publish Android debug APK from ${SOURCE_SHA}"
+          git push origin HEAD:builds
