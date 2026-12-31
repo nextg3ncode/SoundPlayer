@@ -63,7 +63,7 @@ abstract class BrowserActivity : Activity() {
             setOnClickListener { if (webView.canGoBack()) webView.goBack() }
         }
         address = EditText(this).apply {
-            singleLine = true
+            isSingleLine = true
             textSize = 13f
             hint = "https://"
             setTextColor(0xFF111827.toInt())
@@ -156,8 +156,8 @@ abstract class BrowserActivity : Activity() {
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) {
-                    progress.progress = newProgress
-                    progress.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+                    this@BrowserActivity.progress.progress = newProgress
+                    this@BrowserActivity.progress.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
                 }
             }
         }
